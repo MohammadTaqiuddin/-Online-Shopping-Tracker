@@ -1,0 +1,13 @@
+package com.example.apptest2.ui.navigation
+
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.ui.graphics.vector.ImageVector
+
+sealed class Screen(val route: String, val title: String, val icon: ImageVector) {
+    object ShoppingList : Screen("shopping_list", "List", Icons.Filled.List)
+    object Search : Screen("search", "Search", Icons.Filled.Search)
+    object Budget : Screen("budget", "Budget", Icons.Filled.AccountBalanceWallet)
+}
