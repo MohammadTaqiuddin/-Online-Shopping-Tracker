@@ -120,7 +120,11 @@ fun ShoppingListScreen(
 
                     OutlinedTextField(
                         value = itemPrice,
-                        onValueChange = { itemPrice = it },
+                        onValueChange = { newValue ->
+                            if (newValue.matches(Regex("""\d*\.?\d*"""))) {
+                                itemPrice = newValue
+                            }
+                        },
                         label = { Text("Price (optional)") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
