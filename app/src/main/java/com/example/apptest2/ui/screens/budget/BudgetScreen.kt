@@ -24,10 +24,17 @@ fun BudgetScreen(viewModel: ShoppingViewModel = hiltViewModel()) {
     val alertMessage by viewModel.budgetAlertMessage.collectAsState()
 
     val currencyFormatter = remember {
-        NumberFormat.getCurrencyInstance(Locale("en", "IN"))
+        NumberFormat.getCurrencyInstance(Locale.forLanguageTag("en-IN"))
     }
 
     var inputBudget by remember { mutableStateOf(budget.toInt().toString()) }
+
+    LaunchedEffect(budget) {
+        val currentInput = inputBudget.toDoubleOrNull()
+        if (inputBudget.isNotEmpty() && currentInput != budget) {
+            inputBudget = budget.toInt().toString()
+        }
+    }
 
     val progress =
         if (budget > 0) (totalPrice / budget).coerceIn(0.0, 1.0).toFloat()

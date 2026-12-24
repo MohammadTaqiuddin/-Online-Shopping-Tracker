@@ -24,10 +24,11 @@ fun SearchScreen(
     shoppingViewModel: ShoppingViewModel = hiltViewModel()
 ) {
     var searchTerm by remember { mutableStateOf("") }
+    var hasSearched by remember { mutableStateOf(false) }
     val searchResults by shoppingViewModel.searchResults.collectAsState()
     val isLoading by shoppingViewModel.isLoading.collectAsState()
     val error by shoppingViewModel.errorMessage.collectAsState()
-    val currencyFormatter = remember { NumberFormat.getCurrencyInstance(Locale("en", "IN")) }
+    val currencyFormatter = remember { NumberFormat.getCurrencyInstance(Locale.forLanguageTag("en-IN")) }
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
         OutlinedTextField(
@@ -54,9 +55,10 @@ fun SearchScreen(
             onClick = {
                 Timber.tag("SearchScreenButtonClick")
                     .d("Search button clicked. Term: '$searchTerm'")
-                if (searchTerm.isNotBlank())
+                if (searchTerm.isNotBlank()) {
+                    hasSearched = true
                     shoppingViewModel.searchProducts(searchTerm)
-                else {
+                } else {
                     Timber.tag("SearchScreenButtonClick")
                         .d("Search term is blank, not calling ViewModel.")
                 }
@@ -73,17 +75,24 @@ fun SearchScreen(
             Text(it, color = MaterialTheme.colorScheme.error)
         }
 
-        LazyColumn(
-            modifier = Modifier.fillMaxSize()
-        ) {
-            items(searchResults, key = { it.id }) { item ->
-                ShoppingItemRow(
-                    item = item,
-                    currencyFormatter = currencyFormatter,
-                    onAddClick = {
-                        shoppingViewModel.addItem(it)
-                    }// ✅ correct instance
-                )
+        if (hasSearched && !isLoading && error == null && searchResults.isEmpty()) {
+            Text(
+                text = "No products found.",
+                style = MaterialTheme.typography.bodyMedium
+            )
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize()
+            ) {
+                items(searchResults, key = { it.id }) { item ->
+                    ShoppingItemRow(
+                        item = item,
+                        currencyFormatter = currencyFormatter,
+                        onAddClick = {
+                            shoppingViewModel.addItem(it)
+                        }
+                    )
+                }
             }
         }
     }

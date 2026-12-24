@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import com.example.apptest2.data.local.AppDatabase
 import com.example.apptest2.data.local.dao.ShoppingItemDao
+import com.example.apptest2.data.remote.GeocodingApiService
 import com.example.apptest2.data.remote.PriceApiService
 import com.example.apptest2.data.repository.ShoppingRepository
 import dagger.Module
@@ -20,13 +21,18 @@ import javax.inject.Singleton
 @InstallIn(SingletonComponent::class)
 object NetworkModule {
 
-    private const val BASE_URL = "https://serpapi.com/" // Replace with your real base url
+    private const val BASE_URL = "https://serpapi.com/"
+    private const val GEOCODING_BASE_URL = "https://maps.googleapis.com/"
 
     @Provides
     @Singleton
-    fun provideRetrofit(): Retrofit = Retrofit.Builder()
+    fun provideOkHttpClient(): OkHttpClient = OkHttpClient.Builder().build()
+
+    @Provides
+    @Singleton
+    fun provideRetrofit(okHttpClient: OkHttpClient): Retrofit = Retrofit.Builder()
         .baseUrl(BASE_URL)
-        .client(OkHttpClient.Builder().build())
+        .client(okHttpClient)
         .addConverterFactory(GsonConverterFactory.create())
         .build()
 
@@ -34,6 +40,16 @@ object NetworkModule {
     @Singleton
     fun providePriceApiService(retrofit: Retrofit): PriceApiService =
         retrofit.create(PriceApiService::class.java)
+
+    @Provides
+    @Singleton
+    fun provideGeocodingApiService(okHttpClient: OkHttpClient): GeocodingApiService =
+        Retrofit.Builder()
+            .baseUrl(GEOCODING_BASE_URL)
+            .client(okHttpClient)
+            .addConverterFactory(GsonConverterFactory.create())
+            .build()
+            .create(GeocodingApiService::class.java)
 
     @Provides
     @Singleton

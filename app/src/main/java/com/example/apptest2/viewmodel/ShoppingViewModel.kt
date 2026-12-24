@@ -73,28 +73,43 @@ class ShoppingViewModel @Inject constructor(
             } catch (e: Exception) {
                 _errorMessage.value = e.localizedMessage ?: "Search failed"
                 _searchResults.value = emptyList()
+                Timber.tag("ShoppingViewModel").e(e, "Search failed for query: $query")
             } finally {
                 _isLoading.value = false
             }
         }
-        Timber.tag("ShoppingViewModel").d("searchProducts completed for query: $query")
     }
 
     fun addItem(item: ShoppingItem) {
         viewModelScope.launch {
-            repository.insertShoppingItem(item)
+            try {
+                repository.insertShoppingItem(item)
+            } catch (e: Exception) {
+                _errorMessage.value = e.localizedMessage ?: "Failed to add item"
+                Timber.tag("ShoppingViewModel").e(e, "Failed to add item")
+            }
         }
     }
 
     fun removeItem(item: ShoppingItem) {
         viewModelScope.launch {
-            repository.deleteShoppingItem(item)
+            try {
+                repository.deleteShoppingItem(item)
+            } catch (e: Exception) {
+                _errorMessage.value = e.localizedMessage ?: "Failed to remove item"
+                Timber.tag("ShoppingViewModel").e(e, "Failed to remove item")
+            }
         }
     }
 
     fun updateItemAddress(updatedItem: ShoppingItem) {
         viewModelScope.launch {
-            repository.updateShoppingItem(updatedItem)
+            try {
+                repository.updateShoppingItem(updatedItem)
+            } catch (e: Exception) {
+                _errorMessage.value = e.localizedMessage ?: "Failed to update item address"
+                Timber.tag("ShoppingViewModel").e(e, "Failed to update item address")
+            }
         }
     }
 

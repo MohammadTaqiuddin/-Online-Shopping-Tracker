@@ -73,6 +73,7 @@ fun LocationSelectionScreen(
             cameraPositionState = cameraPositionState,
             onMapClick = { latLng ->
                 userLocation.value = latLng
+                locationViewModel.clearAddressState()
             }
         ) {
             Marker(state = markerState)

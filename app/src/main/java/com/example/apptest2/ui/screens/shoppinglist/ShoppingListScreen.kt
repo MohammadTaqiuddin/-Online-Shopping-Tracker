@@ -3,10 +3,12 @@ package com.example.apptest2.ui.screens.shoppinglist
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -29,7 +31,7 @@ fun ShoppingListScreen(
     var itemPrice by remember { mutableStateOf("") }
 
     val items by shoppingViewModel.shoppingItems.collectAsState()
-    val currencyFormatter = remember { NumberFormat.getCurrencyInstance(Locale("en", "IN")) }
+    val currencyFormatter = remember { NumberFormat.getCurrencyInstance(Locale.forLanguageTag("en-IN")) }
 
     var selectedItemForAddress by remember { mutableStateOf<ShoppingItem?>(null) }
 
@@ -53,9 +55,13 @@ fun ShoppingListScreen(
                         storeAddress = address
                     )
                 )
+                locationViewModel.clearAddressState()
                 selectedItemForAddress = null
             },
-            onCancel = { selectedItemForAddress = null }
+            onCancel = {
+                locationViewModel.clearAddressState()
+                selectedItemForAddress = null
+            }
         )
         return
     }
@@ -116,6 +122,7 @@ fun ShoppingListScreen(
                         onValueChange = { itemPrice = it },
                         label = { Text("Price (optional)") },
                         singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -182,21 +189,15 @@ fun ShoppingListScreen(
             ) {
 
                 items(items, key = { it.id }) { item ->
-
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 4.dp),
-                        elevation = CardDefaults.cardElevation(2.dp)
-                    ) {
-
-                        ShoppingItemRow(
-                            item = item,
-                            currencyFormatter = currencyFormatter,
-                            onRemoveClick = { shoppingViewModel.removeItem(item) },
-                            onAddressClick = { selectedItemForAddress = item }
-                        )
-                    }
+                    ShoppingItemRow(
+                        item = item,
+                        currencyFormatter = currencyFormatter,
+                        onRemoveClick = { shoppingViewModel.removeItem(item) },
+                        onAddressClick = {
+                            locationViewModel.clearAddressState()
+                            selectedItemForAddress = item
+                        }
+                    )
                 }
             }
         }
