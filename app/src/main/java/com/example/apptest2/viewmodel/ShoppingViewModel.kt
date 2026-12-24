@@ -2,6 +2,7 @@ package com.example.apptest2.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.apptest2.data.local.BudgetStorage
 import com.example.apptest2.data.model.ShoppingItem
 import com.example.apptest2.data.repository.ShoppingRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -12,7 +13,8 @@ import javax.inject.Inject
 
 @HiltViewModel
 class ShoppingViewModel @Inject constructor(
-    private val repository: ShoppingRepository
+    private val repository: ShoppingRepository,
+    private val budgetStorage: BudgetStorage
 ) : ViewModel() {
 
     private val _shoppingItems = MutableStateFlow<List<ShoppingItem>>(emptyList())
@@ -27,9 +29,11 @@ class ShoppingViewModel @Inject constructor(
     private val _errorMessage = MutableStateFlow<String?>(null)
     val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
 
-    // Budget state in INR with default 50,000
-    private val _budget = MutableStateFlow(50_000.0)
-    val budget: StateFlow<Double> = _budget.asStateFlow()
+    private val _searchErrorMessage = MutableStateFlow<String?>(null)
+    val searchErrorMessage: StateFlow<String?> = _searchErrorMessage.asStateFlow()
+
+    // Persisted budget state in INR shared across screens
+    val budget: StateFlow<Double> = budgetStorage.budget
 
     // Total price calculated from shopping items prices
     val totalPrice: StateFlow<Double> = shoppingItems
@@ -62,16 +66,24 @@ class ShoppingViewModel @Inject constructor(
         }
     }
 
+    fun clearErrorMessage() {
+        _errorMessage.value = null
+    }
+
+    fun clearSearchErrorMessage() {
+        _searchErrorMessage.value = null
+    }
+
     fun searchProducts(query: String) {
         Timber.tag("ShoppingViewModel").d("searchProducts called with query: $query")
         viewModelScope.launch {
             _isLoading.value = true
-            _errorMessage.value = null
+            _searchErrorMessage.value = null
             try {
                 val results = repository.searchProducts(query)
                 _searchResults.value = results
             } catch (e: Exception) {
-                _errorMessage.value = e.localizedMessage ?: "Search failed"
+                _searchErrorMessage.value = e.localizedMessage ?: "Search failed"
                 _searchResults.value = emptyList()
                 Timber.tag("ShoppingViewModel").e(e, "Search failed for query: $query")
             } finally {
@@ -113,10 +125,7 @@ class ShoppingViewModel @Inject constructor(
         }
     }
 
-
     fun updateBudget(newBudget: Double) {
-        if (newBudget >= 0) {
-            _budget.value = newBudget
-        }
+        budgetStorage.updateBudget(newBudget)
     }
 }

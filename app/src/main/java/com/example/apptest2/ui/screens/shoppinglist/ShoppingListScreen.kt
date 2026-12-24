@@ -31,6 +31,7 @@ fun ShoppingListScreen(
     var itemPrice by remember { mutableStateOf("") }
 
     val items by shoppingViewModel.shoppingItems.collectAsState()
+    val errorMessage by shoppingViewModel.errorMessage.collectAsState()
     val currencyFormatter = remember { NumberFormat.getCurrencyInstance(Locale.forLanguageTag("en-IN")) }
 
     var selectedItemForAddress by remember { mutableStateOf<ShoppingItem?>(null) }
@@ -174,6 +175,34 @@ fun ShoppingListScreen(
         }
 
         Spacer(Modifier.height(16.dp))
+
+        errorMessage?.let { message ->
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 12.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.errorContainer
+                )
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = message,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = { shoppingViewModel.clearErrorMessage() }) {
+                        Text("Dismiss")
+                    }
+                }
+            }
+        }
 
         if (items.isEmpty()) {
 

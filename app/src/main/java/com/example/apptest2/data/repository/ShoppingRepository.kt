@@ -20,7 +20,17 @@ class ShoppingRepository @Inject constructor(
     fun getShoppingItems(): Flow<List<ShoppingItem>> = dao.getAllItems()
 
     suspend fun insertShoppingItem(item: ShoppingItem) {
-        dao.insert(item)
+        val existing = dao.getItemById(item.id)
+        val merged = if (existing != null) {
+            item.copy(
+                storeLocationLat = item.storeLocationLat ?: existing.storeLocationLat,
+                storeLocationLng = item.storeLocationLng ?: existing.storeLocationLng,
+                storeAddress = item.storeAddress ?: existing.storeAddress
+            )
+        } else {
+            item
+        }
+        dao.insert(merged)
     }
 
     suspend fun updateShoppingItem(item: ShoppingItem) {

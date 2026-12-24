@@ -1,6 +1,13 @@
 package com.example.apptest2.data.repository
 
+import com.example.apptest2.data.local.dao.ShoppingItemDao
+import com.example.apptest2.data.model.ShoppingItem
+import com.example.apptest2.data.remote.PriceApiService
 import com.example.apptest2.data.remote.dto.SerpProductDto
+import com.example.apptest2.data.remote.dto.SerpSearchResponse
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -60,5 +67,71 @@ class ShoppingRepositoryTest {
         assertNull(ShoppingRepository.parsePrice(null))
         assertNull(ShoppingRepository.parsePrice("   "))
         assertNull(ShoppingRepository.parsePrice("N/A"))
+    }
+
+    @Test
+    fun insertShoppingItem_preservesExistingStoreLocationWhenNewItemHasNone() = runBlocking {
+        val fakeDao = FakeShoppingItemDao()
+        val repository = ShoppingRepository(fakeDao, FakePriceApiService())
+
+        val existing = ShoppingItem(
+            id = "prod-1",
+            name = "Headphones",
+            price = 1999.0,
+            source = "Store A",
+            storeLocationLat = 17.385,
+            storeLocationLng = 78.4867,
+            storeAddress = "Hyderabad"
+        )
+        repository.insertShoppingItem(existing)
+
+        val reAdded = ShoppingItem(
+            id = "prod-1",
+            name = "Headphones",
+            price = 1799.0,
+            source = "Store A"
+        )
+        repository.insertShoppingItem(reAdded)
+
+        val saved = fakeDao.getItemById("prod-1")
+        assertEquals(1799.0, saved?.price)
+        assertEquals(17.385, saved?.storeLocationLat)
+        assertEquals(78.4867, saved?.storeLocationLng)
+        assertEquals("Hyderabad", saved?.storeAddress)
+    }
+
+    private class FakeShoppingItemDao : ShoppingItemDao {
+        private val items = linkedMapOf<String, ShoppingItem>()
+        private val flow = MutableStateFlow<List<ShoppingItem>>(emptyList())
+
+        override fun getAllItems(): Flow<List<ShoppingItem>> = flow
+
+        override suspend fun getItemById(id: String): ShoppingItem? = items[id]
+
+        override suspend fun insert(item: ShoppingItem) {
+            items[item.id] = item
+            flow.value = items.values.toList()
+        }
+
+        override suspend fun delete(item: ShoppingItem) {
+            items.remove(item.id)
+            flow.value = items.values.toList()
+        }
+
+        override suspend fun update(item: ShoppingItem) {
+            items[item.id] = item
+            flow.value = items.values.toList()
+        }
+    }
+
+    private class FakePriceApiService : PriceApiService {
+        override suspend fun searchProducts(
+            engine: String,
+            query: String,
+            apiKey: String,
+            gl: String,
+            hl: String,
+            googleDomain: String
+        ): SerpSearchResponse = SerpSearchResponse()
     }
 }

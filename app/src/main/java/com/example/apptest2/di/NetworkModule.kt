@@ -3,6 +3,8 @@ package com.example.apptest2.di
 import android.content.Context
 import androidx.room.Room
 import com.example.apptest2.data.local.AppDatabase
+import com.example.apptest2.data.local.BudgetStorage
+import com.example.apptest2.data.local.SharedPreferencesBudgetStorage
 import com.example.apptest2.data.local.dao.ShoppingItemDao
 import com.example.apptest2.data.remote.GeocodingApiService
 import com.example.apptest2.data.remote.PriceApiService
@@ -66,4 +68,9 @@ object NetworkModule {
         dao: ShoppingItemDao,
         apiService: PriceApiService
     ): ShoppingRepository = ShoppingRepository(dao, apiService)
+
+    @Provides
+    @Singleton
+    fun provideBudgetStorage(@ApplicationContext context: Context): BudgetStorage =
+        SharedPreferencesBudgetStorage(context)
 }

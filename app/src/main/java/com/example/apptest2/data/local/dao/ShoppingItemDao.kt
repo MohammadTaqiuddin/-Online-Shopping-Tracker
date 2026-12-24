@@ -11,6 +11,9 @@ interface ShoppingItemDao {
     @Query("SELECT * FROM shopping_items ORDER BY name ASC")
     fun getAllItems(): Flow<List<ShoppingItem>>
 
+    @Query("SELECT * FROM shopping_items WHERE id = :id LIMIT 1")
+    suspend fun getItemById(id: String): ShoppingItem?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(item: ShoppingItem)
 

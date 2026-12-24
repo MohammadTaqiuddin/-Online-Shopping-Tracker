@@ -19,6 +19,9 @@ val localProperties = Properties().apply {
 fun localProp(key: String): String =
     localProperties.getProperty(key, "").trim()
 
+fun escapeBuildConfigString(value: String): String =
+    value.replace("\\", "\\\\").replace("\"", "\\\"")
+
 android {
     namespace = "com.example.apptest2"
     compileSdk = 36
@@ -33,8 +36,8 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         manifestPlaceholders["MAPS_API_KEY"] = localProp("MAPS_API_KEY")
-        buildConfigField("String", "GEOCODING_API_KEY", "\"${localProp("GEOCODING_API_KEY")}\"")
-        buildConfigField("String", "SERP_API_KEY", "\"${localProp("SERP_API_KEY")}\"")
+        buildConfigField("String", "GEOCODING_API_KEY", "\"${escapeBuildConfigString(localProp("GEOCODING_API_KEY"))}\"")
+        buildConfigField("String", "SERP_API_KEY", "\"${escapeBuildConfigString(localProp("SERP_API_KEY"))}\"")
     }
 
     buildTypes {

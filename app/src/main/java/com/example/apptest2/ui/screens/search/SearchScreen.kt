@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.apptest2.ui.components.ShoppingItemRow
 import com.example.apptest2.viewmodel.ShoppingViewModel
+import kotlinx.coroutines.launch
 import timber.log.Timber
 import java.text.NumberFormat
 import java.util.*
@@ -27,71 +28,93 @@ fun SearchScreen(
     var hasSearched by remember { mutableStateOf(false) }
     val searchResults by shoppingViewModel.searchResults.collectAsState()
     val isLoading by shoppingViewModel.isLoading.collectAsState()
-    val error by shoppingViewModel.errorMessage.collectAsState()
+    val searchError by shoppingViewModel.searchErrorMessage.collectAsState()
+    val listError by shoppingViewModel.errorMessage.collectAsState()
     val currencyFormatter = remember { NumberFormat.getCurrencyInstance(Locale.forLanguageTag("en-IN")) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
 
-    Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-        OutlinedTextField(
-            value = searchTerm,
-            onValueChange = { searchTerm = it },
-            label = { Text("Search Products") },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            trailingIcon = {
-                if (isLoading) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(20.dp),
-                        strokeWidth = 2.dp
-                    )
-                } else {
-                    Icon(Icons.Filled.Search, contentDescription = "Search Icon")
-                }
-            }
-        )
+    LaunchedEffect(listError) {
+        listError?.let {
+            snackbarHostState.showSnackbar(it)
+            shoppingViewModel.clearErrorMessage()
+        }
+    }
 
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Button(
-            onClick = {
-                Timber.tag("SearchScreenButtonClick")
-                    .d("Search button clicked. Term: '$searchTerm'")
-                if (searchTerm.isNotBlank()) {
-                    hasSearched = true
-                    shoppingViewModel.searchProducts(searchTerm)
-                } else {
-                    Timber.tag("SearchScreenButtonClick")
-                        .d("Search term is blank, not calling ViewModel.")
-                }
-            },
-            enabled = !isLoading && searchTerm.isNotBlank(),
-            modifier = Modifier.align(Alignment.End)
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) }
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .padding(16.dp)
         ) {
-            Text("Search")
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        error?.let {
-            Text(it, color = MaterialTheme.colorScheme.error)
-        }
-
-        if (hasSearched && !isLoading && error == null && searchResults.isEmpty()) {
-            Text(
-                text = "No products found.",
-                style = MaterialTheme.typography.bodyMedium
+            OutlinedTextField(
+                value = searchTerm,
+                onValueChange = { searchTerm = it },
+                label = { Text("Search Products") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                trailingIcon = {
+                    if (isLoading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Icon(Icons.Filled.Search, contentDescription = "Search Icon")
+                    }
+                }
             )
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize()
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Button(
+                onClick = {
+                    Timber.tag("SearchScreenButtonClick")
+                        .d("Search button clicked. Term: '$searchTerm'")
+                    if (searchTerm.isNotBlank()) {
+                        hasSearched = true
+                        shoppingViewModel.searchProducts(searchTerm)
+                    } else {
+                        Timber.tag("SearchScreenButtonClick")
+                            .d("Search term is blank, not calling ViewModel.")
+                    }
+                },
+                enabled = !isLoading && searchTerm.isNotBlank(),
+                modifier = Modifier.align(Alignment.End)
             ) {
-                items(searchResults, key = { it.id }) { item ->
-                    ShoppingItemRow(
-                        item = item,
-                        currencyFormatter = currencyFormatter,
-                        onAddClick = {
-                            shoppingViewModel.addItem(it)
-                        }
-                    )
+                Text("Search")
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            searchError?.let {
+                Text(it, color = MaterialTheme.colorScheme.error)
+            }
+
+            if (hasSearched && !isLoading && searchError == null && searchResults.isEmpty()) {
+                Text(
+                    text = "No products found.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    items(searchResults, key = { it.id }) { item ->
+                        ShoppingItemRow(
+                            item = item,
+                            currencyFormatter = currencyFormatter,
+                            onAddClick = { selected ->
+                                shoppingViewModel.addItem(selected)
+                                scope.launch {
+                                    snackbarHostState.showSnackbar("Added \"${selected.name}\" to list")
+                                }
+                            }
+                        )
+                    }
                 }
             }
         }
