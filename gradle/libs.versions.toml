@@ -1,6 +1,6 @@
 [versions]
 accompanistPermissions = "0.37.3"
-agp = "8.11.1"
+agp = "8.13.2"
 converterGson = "3.0.0"
 hiltAndroidCompiler = "2.57"
 kotlin = "2.2.0"

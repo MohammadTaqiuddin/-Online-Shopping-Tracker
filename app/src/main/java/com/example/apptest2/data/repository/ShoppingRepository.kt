@@ -4,6 +4,7 @@ import com.example.apptest2.BuildConfig
 import com.example.apptest2.data.local.dao.ShoppingItemDao
 import com.example.apptest2.data.model.ShoppingItem
 import com.example.apptest2.data.remote.PriceApiService
+import com.example.apptest2.data.remote.dto.SerpProductDto
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
@@ -36,23 +37,40 @@ class ShoppingRepository @Inject constructor(
         }
 
         val response = apiService.searchProducts(query = query, apiKey = serpApiKey)
-        val serpResults = response.shoppingResults
-
-        return serpResults.mapNotNull {
-            val title = it.title ?: return@mapNotNull null
-
-            ShoppingItem(
-                id = it.link ?: title.hashCode().toString(),
-                name = title,
-                price = parsePrice(it.price),
-                source = it.storeName ?: it.source,
-                description = "Rating: ${it.rating ?: "N/A"} (${it.ratingCount ?: 0} reviews)"
-            )
-        }
+        return mapSerpResults(response.shoppingResults)
     }
 
     companion object {
         private val PRICE_REGEX = Regex("""\d[\d,]*(?:\.\d+)?""")
+
+        internal fun mapSerpResults(serpResults: List<SerpProductDto>): List<ShoppingItem> {
+            val usedIds = mutableSetOf<String>()
+
+            return serpResults.mapIndexedNotNull { index, product ->
+                val title = product.title?.takeIf { it.isNotBlank() } ?: return@mapIndexedNotNull null
+                val store = product.storeName ?: product.source
+
+                val baseId = product.productId?.takeIf { it.isNotBlank() }
+                    ?: product.link?.takeIf { it.isNotBlank() }
+                    ?: product.productLink?.takeIf { it.isNotBlank() }
+                    ?: "${title}_${store.orEmpty()}_${product.price.orEmpty()}_${product.position ?: index}"
+
+                var uniqueId = baseId
+                var suffix = 2
+                while (!usedIds.add(uniqueId)) {
+                    uniqueId = "${baseId}_$suffix"
+                    suffix++
+                }
+
+                ShoppingItem(
+                    id = uniqueId,
+                    name = title,
+                    price = parsePrice(product.price),
+                    source = store,
+                    description = "Rating: ${product.rating ?: "N/A"} (${product.ratingCount ?: 0} reviews)"
+                )
+            }
+        }
 
         internal fun parsePrice(priceStr: String?): Double? {
             if (priceStr.isNullOrBlank()) return null
