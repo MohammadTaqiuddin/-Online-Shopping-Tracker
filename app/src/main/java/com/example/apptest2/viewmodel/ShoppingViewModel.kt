@@ -114,6 +114,17 @@ class ShoppingViewModel @Inject constructor(
         }
     }
 
+    fun updateItem(updatedItem: ShoppingItem) {
+        viewModelScope.launch {
+            try {
+                repository.updateShoppingItem(updatedItem)
+            } catch (e: Exception) {
+                _errorMessage.value = e.localizedMessage ?: "Failed to update item"
+                Timber.tag("ShoppingViewModel").e(e, "Failed to update item")
+            }
+        }
+    }
+
     fun updateItemAddress(updatedItem: ShoppingItem) {
         viewModelScope.launch {
             try {

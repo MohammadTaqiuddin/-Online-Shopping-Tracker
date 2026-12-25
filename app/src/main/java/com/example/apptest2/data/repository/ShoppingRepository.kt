@@ -25,7 +25,9 @@ class ShoppingRepository @Inject constructor(
             item.copy(
                 storeLocationLat = item.storeLocationLat ?: existing.storeLocationLat,
                 storeLocationLng = item.storeLocationLng ?: existing.storeLocationLng,
-                storeAddress = item.storeAddress ?: existing.storeAddress
+                storeAddress = item.storeAddress ?: existing.storeAddress,
+                thumbnailUrl = item.thumbnailUrl ?: existing.thumbnailUrl,
+                productUrl = item.productUrl ?: existing.productUrl
             )
         } else {
             item
@@ -77,7 +79,10 @@ class ShoppingRepository @Inject constructor(
                     name = title,
                     price = parsePrice(product.price),
                     source = store,
-                    description = "Rating: ${product.rating ?: "N/A"} (${product.ratingCount ?: 0} reviews)"
+                    description = "Rating: ${product.rating ?: "N/A"} (${product.ratingCount ?: 0} reviews)",
+                    thumbnailUrl = product.thumbnail?.takeIf { it.isNotBlank() },
+                    productUrl = product.link?.takeIf { it.isNotBlank() }
+                        ?: product.productLink?.takeIf { it.isNotBlank() }
                 )
             }
         }

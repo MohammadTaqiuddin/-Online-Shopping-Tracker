@@ -7,7 +7,7 @@ import com.example.apptest2.data.model.ShoppingItem
 
 @Database(
     entities = [ShoppingItem::class],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {

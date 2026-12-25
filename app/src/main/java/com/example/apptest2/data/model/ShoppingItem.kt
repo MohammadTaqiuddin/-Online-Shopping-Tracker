@@ -12,5 +12,7 @@ data class ShoppingItem(
     val description: String? = null,
     val storeLocationLat: Double? = null,
     val storeLocationLng: Double? = null,
-    val storeAddress : String? = null
+    val storeAddress: String? = null,
+    val thumbnailUrl: String? = null,
+    val productUrl: String? = null
 )

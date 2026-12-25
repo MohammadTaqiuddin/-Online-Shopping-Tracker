@@ -100,6 +100,33 @@ class ShoppingRepositoryTest {
         assertEquals("Hyderabad", saved?.storeAddress)
     }
 
+    @Test
+    fun mapSerpResults_mapsThumbnailAndProductUrlWithFallback() {
+        val results = listOf(
+            SerpProductDto(
+                productId = "p1",
+                title = "Laptop",
+                link = "https://store.example.com/laptop",
+                productLink = "https://google.com/product/p1",
+                thumbnail = "https://img.example.com/laptop.jpg"
+            ),
+            SerpProductDto(
+                productId = "p2",
+                title = "Mouse",
+                link = "  ",
+                productLink = "https://google.com/product/p2",
+                thumbnail = ""
+            )
+        )
+
+        val mapped = ShoppingRepository.mapSerpResults(results)
+
+        assertEquals("https://img.example.com/laptop.jpg", mapped[0].thumbnailUrl)
+        assertEquals("https://store.example.com/laptop", mapped[0].productUrl)
+        assertNull(mapped[1].thumbnailUrl)
+        assertEquals("https://google.com/product/p2", mapped[1].productUrl)
+    }
+
     private class FakeShoppingItemDao : ShoppingItemDao {
         private val items = linkedMapOf<String, ShoppingItem>()
         private val flow = MutableStateFlow<List<ShoppingItem>>(emptyList())

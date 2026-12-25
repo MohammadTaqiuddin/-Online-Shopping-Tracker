@@ -4,12 +4,15 @@ package com.example.apptest2.ui.screens.search
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.apptest2.ui.components.ShoppingItemRow
@@ -33,6 +36,18 @@ fun SearchScreen(
     val currencyFormatter = remember { NumberFormat.getCurrencyInstance(Locale.forLanguageTag("en-IN")) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val keyboardController = LocalSoftwareKeyboardController.current
+
+    fun performSearch() {
+        if (isLoading || searchTerm.isBlank()) {
+            Timber.tag("SearchScreen").d("Search ignored (loading=$isLoading, term='$searchTerm').")
+            return
+        }
+        Timber.tag("SearchScreen").d("Search triggered. Term: '$searchTerm'")
+        keyboardController?.hide()
+        hasSearched = true
+        shoppingViewModel.searchProducts(searchTerm.trim())
+    }
 
     LaunchedEffect(listError) {
         listError?.let {
@@ -56,6 +71,8 @@ fun SearchScreen(
                 label = { Text("Search Products") },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { performSearch() }),
                 trailingIcon = {
                     if (isLoading) {
                         CircularProgressIndicator(
@@ -63,30 +80,15 @@ fun SearchScreen(
                             strokeWidth = 2.dp
                         )
                     } else {
-                        Icon(Icons.Filled.Search, contentDescription = "Search Icon")
+                        IconButton(
+                            onClick = { performSearch() },
+                            enabled = searchTerm.isNotBlank()
+                        ) {
+                            Icon(Icons.Filled.Search, contentDescription = "Search")
+                        }
                     }
                 }
             )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Button(
-                onClick = {
-                    Timber.tag("SearchScreenButtonClick")
-                        .d("Search button clicked. Term: '$searchTerm'")
-                    if (searchTerm.isNotBlank()) {
-                        hasSearched = true
-                        shoppingViewModel.searchProducts(searchTerm)
-                    } else {
-                        Timber.tag("SearchScreenButtonClick")
-                            .d("Search term is blank, not calling ViewModel.")
-                    }
-                },
-                enabled = !isLoading && searchTerm.isNotBlank(),
-                modifier = Modifier.align(Alignment.End)
-            ) {
-                Text("Search")
-            }
 
             Spacer(modifier = Modifier.height(16.dp))
 

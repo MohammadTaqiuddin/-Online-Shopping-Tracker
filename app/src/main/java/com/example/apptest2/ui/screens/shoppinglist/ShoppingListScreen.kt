@@ -26,9 +26,32 @@ fun ShoppingListScreen(
     locationViewModel: LocationViewModel = hiltViewModel()
 ) {
 
-    var showAddItemDialog by remember { mutableStateOf(false) }
+    var showItemDialog by remember { mutableStateOf(false) }
+    var editingItem by remember { mutableStateOf<ShoppingItem?>(null) }
     var itemName by remember { mutableStateOf("") }
     var itemPrice by remember { mutableStateOf("") }
+    var itemSource by remember { mutableStateOf("") }
+    var itemProductUrl by remember { mutableStateOf("") }
+
+    fun openAddDialog() {
+        editingItem = null
+        itemName = ""
+        itemPrice = ""
+        itemSource = ""
+        itemProductUrl = ""
+        showItemDialog = true
+    }
+
+    fun openEditDialog(item: ShoppingItem) {
+        editingItem = item
+        itemName = item.name
+        itemPrice = item.price?.let {
+            if (it % 1.0 == 0.0) it.toLong().toString() else it.toString()
+        } ?: ""
+        itemSource = item.source.orEmpty()
+        itemProductUrl = item.productUrl.orEmpty()
+        showItemDialog = true
+    }
 
     val items by shoppingViewModel.shoppingItems.collectAsState()
     val errorMessage by shoppingViewModel.errorMessage.collectAsState()
@@ -67,43 +90,70 @@ fun ShoppingListScreen(
         return
     }
 
-    if (showAddItemDialog) {
+    if (showItemDialog) {
+        val isEditing = editingItem != null
         AlertDialog(
-            onDismissRequest = { showAddItemDialog = false },
+            onDismissRequest = {
+                showItemDialog = false
+                editingItem = null
+            },
 
             confirmButton = {
                 Button(
+                    enabled = itemName.isNotBlank(),
                     onClick = {
                         if (itemName.isNotBlank()) {
-
-                            shoppingViewModel.addItem(
-                                ShoppingItem(
-                                    id = UUID.randomUUID().toString(),
-                                    name = itemName.trim(),
-                                    price = itemPrice.toDoubleOrNull(),
-                                    source = "Manual Entry"
+                            val parsedPrice = itemPrice.toDoubleOrNull()
+                            val trimmedName = itemName.trim()
+                            val trimmedSource = itemSource.trim()
+                            val trimmedUrl = itemProductUrl.trim().ifBlank { null }
+                            val currentEditing = editingItem
+                            if (currentEditing != null) {
+                                shoppingViewModel.updateItem(
+                                    currentEditing.copy(
+                                        name = trimmedName,
+                                        price = parsedPrice,
+                                        source = trimmedSource.ifBlank { null },
+                                        productUrl = trimmedUrl
+                                    )
                                 )
-                            )
+                            } else {
+                                shoppingViewModel.addItem(
+                                    ShoppingItem(
+                                        id = UUID.randomUUID().toString(),
+                                        name = trimmedName,
+                                        price = parsedPrice,
+                                        source = trimmedSource.ifBlank { "Manual Entry" },
+                                        productUrl = trimmedUrl
+                                    )
+                                )
+                            }
 
                             itemName = ""
                             itemPrice = ""
-                            showAddItemDialog = false
+                            itemSource = ""
+                            itemProductUrl = ""
+                            editingItem = null
+                            showItemDialog = false
                         }
                     }
                 ) {
-                    Text("Add")
+                    Text(if (isEditing) "Save" else "Add")
                 }
             },
 
             dismissButton = {
                 TextButton(
-                    onClick = { showAddItemDialog = false }
+                    onClick = {
+                        showItemDialog = false
+                        editingItem = null
+                    }
                 ) {
                     Text("Cancel")
                 }
             },
 
-            title = { Text("Add New Item") },
+            title = { Text(if (isEditing) "Edit Item" else "Add New Item") },
 
             text = {
                 Column {
@@ -128,6 +178,27 @@ fun ShoppingListScreen(
                         label = { Text("Price (optional)") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Spacer(Modifier.height(8.dp))
+
+                    OutlinedTextField(
+                        value = itemSource,
+                        onValueChange = { itemSource = it },
+                        label = { Text("Store / Vendor (optional)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Spacer(Modifier.height(8.dp))
+
+                    OutlinedTextField(
+                        value = itemProductUrl,
+                        onValueChange = { itemProductUrl = it },
+                        label = { Text("Product URL (optional)") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -163,7 +234,7 @@ fun ShoppingListScreen(
             ) {
 
                 Button(
-                    onClick = { showAddItemDialog = true },
+                    onClick = { openAddDialog() },
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text("Add Item")
@@ -225,6 +296,7 @@ fun ShoppingListScreen(
                     ShoppingItemRow(
                         item = item,
                         currencyFormatter = currencyFormatter,
+                        onEditClick = { openEditDialog(item) },
                         onRemoveClick = { shoppingViewModel.removeItem(item) },
                         onAddressClick = {
                             locationViewModel.clearAddressState()
