@@ -18,7 +18,7 @@ xmlns:tools="http://schemas.android.com/tools">
     android:theme="@style/Theme.AppTest2">
     <meta-data
         android:name="com.google.android.geo.API_KEY"
-        android:value="AIzaSyBJq4rtgm_hjZqRAmVJuU71vwtYz3x6Brg"/>
+        android:value="${MAPS_API_KEY}"/>
 
     <activity
         android:name=".MainActivity"

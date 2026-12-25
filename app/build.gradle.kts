@@ -1,3 +1,6 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -5,6 +8,19 @@ plugins {
     alias(libs.plugins.hilt)    // This applies the Hilt plugin
     kotlin("kapt")
 }
+
+val localProperties = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) {
+        file.inputStream().use { load(it) }
+    }
+}
+
+fun localProp(key: String): String =
+    localProperties.getProperty(key, "").trim()
+
+fun escapeBuildConfigString(value: String): String =
+    value.replace("\\", "\\\\").replace("\"", "\\\"")
 
 android {
     namespace = "com.example.apptest2"
@@ -18,6 +34,10 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        manifestPlaceholders["MAPS_API_KEY"] = localProp("MAPS_API_KEY")
+        buildConfigField("String", "GEOCODING_API_KEY", "\"${escapeBuildConfigString(localProp("GEOCODING_API_KEY"))}\"")
+        buildConfigField("String", "SERP_API_KEY", "\"${escapeBuildConfigString(localProp("SERP_API_KEY"))}\"")
     }
 
     buildTypes {
@@ -29,16 +49,27 @@ android {
             )
         }
     }
+    buildFeatures {
+        buildConfig = true
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
-    kotlinOptions {
-        jvmTarget = "11"
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_11)
     }
 }
 
 dependencies {
+    constraints {
+        implementation("androidx.concurrent:concurrent-futures:1.2.0")
+        implementation("androidx.concurrent:concurrent-futures-ktx:1.2.0")
+    }
+
     implementation(libs.timber)                             // Timber logging
 
     implementation(libs.accompanist.permissions)            // Accompanist permissions
@@ -49,8 +80,8 @@ dependencies {
     implementation(libs.androidx.navigation.compose)        // Navigation Compose
 
     implementation(libs.hilt.navigation.compose)            // Hilt Navigation Compose
-    implementation(libs.hilt.android)
-    implementation(libs.play.services.location)                        // Hilt Android
+    implementation(libs.hilt.android)                         // Hilt Android
+    implementation(libs.play.services.location)
     kapt(libs.hilt.android.compiler)                         // Hilt Android Compiler
 
     implementation(libs.androidx.lifecycle.viewmodel.compose)// Lifecycle ViewModel Compose
@@ -95,6 +126,7 @@ dependencies {
 
     // Testing
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))

@@ -9,6 +9,10 @@ import androidx.compose.runtime.getValue
 import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
 
+/**
+ * Bottom navigation bar switching between the three top-level [Screen] tabs
+ * while preserving each tab's back-stack state and preventing duplicate copies.
+ */
 @Composable
 fun BottomBar(navController: NavController) {
     val items = listOf(

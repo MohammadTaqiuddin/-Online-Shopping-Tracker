@@ -19,3 +19,9 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# Keep Retrofit/Gson DTO models and Room entities for release minification
+-keep class com.example.apptest2.data.remote.dto.** { *; }
+-keep class com.example.apptest2.data.model.** { *; }
+-keepattributes Signature
+-keepattributes *Annotation*

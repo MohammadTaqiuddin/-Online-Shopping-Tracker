@@ -1,9 +1,9 @@
 [versions]
 accompanistPermissions = "0.37.3"
-agp = "8.11.1"
+agp = "9.5.3"
 converterGson = "3.0.0"
 hiltAndroidCompiler = "2.57"
-kotlin = "2.2.0"
+kotlin = "2.2.10"
 hilt = "2.57"
 hiltNavigationCompose = "1.2.0" # Or the latest stable version
 coreKtx = "1.16.0"
@@ -57,6 +57,7 @@ androidx-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-test-man
 androidx-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4" }
 androidx-material3 = { group = "androidx.compose.material3", name = "material3" }
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "kotlinxCoroutinesAndroid" }
+kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "kotlinxCoroutinesAndroid" }
 maps-compose = { module = "com.google.maps.android:maps-compose", version.ref = "mapsCompose" }
 material = { module = "com.google.android.material:material", version.ref = "material" }
 mpandroidchart = { group = "com.github.PhilJay", name = "MPAndroidChart", version.ref = "mpandroidchart" }

@@ -8,13 +8,19 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.apptest2.viewmodel.ShoppingViewModel
 import java.text.NumberFormat
 import java.util.*
 
+/**
+ * Budget tab displaying the persisted INR budget input, a threshold-colored progress bar
+ * (green <75%, amber 75%–100%, red >100%) with remaining/over-budget delta, and item totals.
+ */
 @Composable
 fun BudgetScreen(viewModel: ShoppingViewModel = hiltViewModel()) {
 
@@ -24,14 +30,25 @@ fun BudgetScreen(viewModel: ShoppingViewModel = hiltViewModel()) {
     val alertMessage by viewModel.budgetAlertMessage.collectAsState()
 
     val currencyFormatter = remember {
-        NumberFormat.getCurrencyInstance(Locale("en", "IN"))
+        NumberFormat.getCurrencyInstance(Locale.forLanguageTag("en-IN"))
     }
 
     var inputBudget by remember { mutableStateOf(budget.toInt().toString()) }
 
-    val progress =
-        if (budget > 0) (totalPrice / budget).coerceIn(0.0, 1.0).toFloat()
-        else 0f
+    LaunchedEffect(budget) {
+        val currentInput = inputBudget.toDoubleOrNull()
+        if (inputBudget.isNotEmpty() && currentInput != budget) {
+            inputBudget = budget.toInt().toString()
+        }
+    }
+
+    val ratio = if (budget > 0) totalPrice / budget else 0.0
+    val progress = ratio.coerceIn(0.0, 1.0).toFloat()
+    val progressColor = when {
+        ratio > 1.0 -> MaterialTheme.colorScheme.error
+        ratio >= 0.75 -> Color(0xFFFFB300)
+        else -> Color(0xFF4CAF50)
+    }
 
     Column(
         modifier = Modifier
@@ -77,15 +94,39 @@ fun BudgetScreen(viewModel: ShoppingViewModel = hiltViewModel()) {
 
                 LinearProgressIndicator(
                     progress = { progress },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    color = progressColor,
+                    trackColor = progressColor.copy(alpha = 0.24f)
                 )
 
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(6.dp))
 
-                Text(
-                    "${currencyFormatter.format(totalPrice)} of ${currencyFormatter.format(budget)} used",
-                    style = MaterialTheme.typography.bodySmall
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "${currencyFormatter.format(totalPrice)} of ${currencyFormatter.format(budget)} used",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    if (budget > 0) {
+                        val deltaText = if (totalPrice > budget) {
+                            "${currencyFormatter.format(totalPrice - budget)} over"
+                        } else {
+                            "${currencyFormatter.format(budget - totalPrice)} left"
+                        }
+                        Text(
+                            text = deltaText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (totalPrice > budget) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+                        )
+                    }
+                }
             }
         }
 
@@ -129,9 +170,13 @@ fun BudgetScreen(viewModel: ShoppingViewModel = hiltViewModel()) {
                         ) {
 
                             Text(
-                                text = shortenName(item.name),
+                                text = item.name,
                                 style = MaterialTheme.typography.bodyLarge,
-                                modifier = Modifier.weight(1f)
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 12.dp)
                             )
 
                             Text(
@@ -186,15 +231,4 @@ fun BudgetScreen(viewModel: ShoppingViewModel = hiltViewModel()) {
             }
         }
     }
-}
-
-
-/* Helper */
-
-fun shortenName(name: String): String {
-    val trimmed = name.trim()
-    return if (trimmed.length <= 15)
-        trimmed
-    else
-        trimmed.take(15).trimEnd() + "..."
 }
