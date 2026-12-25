@@ -5,6 +5,10 @@ import androidx.room.*
 import com.example.apptest2.data.model.ShoppingItem
 import kotlinx.coroutines.flow.Flow
 
+/**
+ * Data Access Object (DAO) for SQLite operations on the `shopping_items` table.
+ * [getAllItems] returns a reactive [Flow] so Room automatically pushes updates to the UI.
+ */
 @Dao
 interface ShoppingItemDao {
 

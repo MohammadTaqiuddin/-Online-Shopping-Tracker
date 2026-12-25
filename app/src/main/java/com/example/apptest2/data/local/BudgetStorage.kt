@@ -5,6 +5,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+/**
+ * Abstraction for persisting and observing the user's INR budget across screens and app restarts.
+ * Using an interface makes [com.example.apptest2.viewmodel.ShoppingViewModel] easy to unit-test.
+ */
 interface BudgetStorage {
     val budget: StateFlow<Double>
     fun updateBudget(newBudget: Double)

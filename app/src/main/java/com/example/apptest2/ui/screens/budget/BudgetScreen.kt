@@ -17,6 +17,10 @@ import com.example.apptest2.viewmodel.ShoppingViewModel
 import java.text.NumberFormat
 import java.util.*
 
+/**
+ * Budget tab displaying the persisted INR budget input, a threshold-colored progress bar
+ * (green <75%, amber 75%–100%, red >100%) with remaining/over-budget delta, and item totals.
+ */
 @Composable
 fun BudgetScreen(viewModel: ShoppingViewModel = hiltViewModel()) {
 

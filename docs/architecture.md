@@ -1,147 +1,191 @@
-# Architecture
+# How Online Shopping Tracker Works
 
-## Overview
-
-**Online Shopping Tracker** (root Gradle project `AppTest2`, display name `Expense Tracker`) is a single-module Android application (`:app`, package `com.example.apptest2`) built with **Kotlin** and **Jetpack Compose (Material 3)**. It follows an **MVVM + Repository** architecture using **Hilt** for dependency injection, **Room** for local persistence, **Retrofit + Gson** for network calls, and **Navigation Compose** for top-level routing.
-
-### Build Configuration
-| Setting | Value |
-| --- | --- |
-| Gradle module | `:app` (single module) |
-| AGP / Kotlin | `8.13.2` / `2.2.0` |
-| `minSdk` / `targetSdk` / `compileSdk` | `24` / `36` / `36` |
-| Java / JVM target | `11` (`kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_11) } }`) |
-| Gradle daemon JVM | Toolchain `JETBRAINS` version `21` (`gradle/gradle-daemon-jvm.properties`, Foojay resolver `0.10.0` in `settings.gradle.kts`) |
-| Annotation processing | `kapt` (used by Hilt and Room) |
-| Build features | `buildConfig = true` |
-| API key config | `MAPS_API_KEY` (`manifestPlaceholders`), `GEOCODING_API_KEY` & `SERP_API_KEY` (`BuildConfig`), loaded from `local.properties` |
-| Repositories | Google, Maven Central, JitPack (`settings.gradle.kts`) |
+> A plain-English guide to the **Online Shopping Tracker** Android app.
+> If you know basic Kotlin and Android and want to understand how the pieces fit together, start here.
+>
+> - Want a step-by-step reading order and debugging tips? Read [`LEARNING_GUIDE.md`](LEARNING_GUIDE.md).
+> - Unsure what a word means? Check [`GLOSSARY.md`](GLOSSARY.md).
 
 ---
 
-## Architecture Layers & Patterns
+## 1. What This App Does
 
-- **UI Framework:** Jetpack Compose with Material 3 (`composeBom = 2025.07.00`).
-  - `MainActivity` (`@AndroidEntryPoint`) wraps content in `AppTest2Theme` and hosts a Material 3 `Scaffold` with a `BottomBar` and `NavGraph`.
-- **Architecture Pattern:** MVVM with a single Repository for shopping data.
-  - No separate domain/use-case layer exists; the Room entity `ShoppingItem` is used directly across data, ViewModel, and UI layers.
-- **Dependency Injection:** Hilt (`2.57`)
-  - `AppTest2Application` is annotated with `@HiltAndroidApp` and plants `Timber.DebugTree()` on debug builds.
-  - `NetworkModule` (`@InstallIn(SingletonComponent::class)`) provides a shared `OkHttpClient`, SerpAPI `Retrofit`, `PriceApiService`, `GeocodingApiService`, `AppDatabase`, `ShoppingItemDao`, and `ShoppingRepository`.
-  - Both `ShoppingViewModel` and `LocationViewModel` are annotated with `@HiltViewModel`.
-- **Navigation:** Single-activity Navigation Compose (`navigation-compose`).
-  - Sealed class `Screen` defines 3 destinations:
-    - `Screen.ShoppingList` (`"shopping_list"`, label `"List"`, `Icons.AutoMirrored.Filled.List`) — start destination
-    - `Screen.Search` (`"search"`, label `"Search"`)
-    - `Screen.Budget` (`"budget"`, label `"Budget"`)
-  - `BottomBar` navigates between tabs with `popUpTo(startDestinationId) { saveState = true }`, `launchSingleTop = true`, and `restoreState = true`.
-  - `LocationSelectionScreen` is **not** registered in `NavGraph`; it is rendered conditionally inside `ShoppingListScreen` when `selectedItemForAddress != null`.
-- **State Management:** Kotlin `MutableStateFlow` / `StateFlow` in ViewModels, collected in Compose via `collectAsState()`.
-  - `ShoppingViewModel` holds `shoppingItems`, `searchResults`, `isLoading`, `errorMessage`, and `budget` (default `50_000.0` INR), and derives `totalPrice` and `budgetAlertMessage` (thresholds at 40%, 60%, 75%, and >100%) using `map` / `combine` with `stateIn(viewModelScope, SharingStarted.Eagerly, ...)`.
-  - `LocationViewModel` holds `currentLocation`, `address`, `isLoading`, and `errorMessage`, clearing stale address/error state on new requests and via `clearAddressState()`.
-  - Local ephemeral UI state (dialogs, text inputs, `hasSearched`, `selectedItemForAddress`, map marker position, `confirmClicked`) uses `remember { mutableStateOf(...) }`.
-  - Each screen obtains `ShoppingViewModel` via `hiltViewModel()`, scoping it to that screen's `NavBackStackEntry`. Database-backed `shoppingItems` stay synchronized across screens via Room's reactive `Flow`, whereas in-memory `budget` state is local to each ViewModel instance and is not persisted.
+**Online Shopping Tracker** (project name `AppTest2`, package `com.example.apptest2`) helps you find products online, plan what to buy, pin physical store locations on a map, and stay within a budget in Indian Rupees (`₹`).
+
+It has **3 tabs** at the bottom of the screen:
+
+1. **List** — Your saved shopping list. Add items yourself or from search results, edit their details (name, price, store, or product link), remove items, pin a store location on a map, or tap **Visit Store** to open the retailer's app or website.
+2. **Search** — Find products online across **Flipkart**, **Amazon.in**, and **Google Shopping**. Filter chips let you search all stores together or pick just one store.
+3. **Budget** — Set your monthly or shopping budget in `₹`. A progress bar changes color as you spend (green under 75%, amber from 75% to 100%, red over 100%) and shows how much you have left or went over.
 
 ---
 
-## Package & Directory Responsibilities
+## 2. Tools & Libraries Used
 
-Source root: `app/src/main/java/com/example/apptest2/`
+Here is the tech stack in plain language:
 
-| Package / File | Responsibility |
-| --- | --- |
-| `AppTest2Application.kt` | Hilt application entry point (`@HiltAndroidApp`); plants `Timber.DebugTree()` in debug builds. |
-| `MainActivity.kt` | Single launcher activity (`@AndroidEntryPoint`); applies `AppTest2Theme`, `Scaffold`, `BottomBar`, and `NavGraph`. |
-| `di/NetworkModule.kt` | Hilt singleton module providing `OkHttpClient`, SerpAPI `Retrofit`, `PriceApiService`, `GeocodingApiService`, Room `AppDatabase`, `ShoppingItemDao`, and `ShoppingRepository`. |
-| `di/RetrofitClient.kt` | Legacy standalone Retrofit factory object for Google Geocoding API (no longer used by `LocationViewModel`). |
-| `data/model/ShoppingItem.kt` | Room `@Entity(tableName = "shopping_items")` used as both persistence and UI model (optional `price`, `source`, `description`, `storeLocationLat`, `storeLocationLng`, `storeAddress`). |
-| `data/local/AppDatabase.kt` | Room database definition (`version = 2`, `exportSchema = false`, DB name `"apptest2_db"`, `fallbackToDestructiveMigration(false)`). |
-| `data/local/dao/ShoppingItemDao.kt` | DAO providing `getAllItems(): Flow<List<ShoppingItem>>` (ordered by `name ASC`), `insert` (`REPLACE`), `update`, and `delete`. |
-| `data/remote/PriceApiService.kt` | Retrofit interface for SerpAPI Google Shopping search (`GET search.json`, defaulting to `gl=in`, `hl=en`, `google_domain=google.co.in`). |
-| `data/remote/GeoCodingApiService.kt` | Retrofit interface (`GeocodingApiService`) for Google Geocoding API (`GET maps/api/geocode/json`). |
-| `data/remote/dto/` | Network DTOs: `SerpSearchResponse` / `SerpProductDto` (includes `product_id`, `link`, `product_link`, `price`, `rating`, `store_name`), `GeocodingResponse` / `GeocodingResult`, `LocationData`, and `ProductDto` (unused). |
-| `data/repository/ShoppingRepository.kt` | Mediates between `ShoppingItemDao` and `PriceApiService`; reads `BuildConfig.SERP_API_KEY`; maps `SerpProductDto` via `mapSerpResults()` (unique ID deduplication preferring `productId` → `link` → `productLink` → composite fallback) and `parsePrice()`. |
-| `viewmodel/ShoppingViewModel.kt` | Manages shopping list observation, product search, CRUD operations with error handling, in-memory budget, total price, and budget alert messages. |
-| `viewmodel/LocationViewModel.kt` | `@HiltViewModel` injecting `GeocodingApiService`; reads `BuildConfig.GEOCODING_API_KEY`, validates `result.status == "OK"`, manages geocoding state, and provides `clearAddressState()`. |
-| `ui/navigation/` | `Screen.kt` (routes/labels/icons), `BottomBar.kt` (Material 3 navigation bar), `NavGraph.kt` (`NavHost` mapping routes to screens). |
-| `ui/components/ShoppingItemRow.kt` | Reusable card composable displaying item name, formatted price, source, optional address, and action callbacks (add, remove, pick address). |
-| `ui/screens/shoppinglist/` | `ShoppingListScreen.kt` (saved items list, manual add dialog with decimal keyboard, triggers location picker) and `LocationSelectionScreen.kt` (Google Map picker with reverse geocoding). |
-| `ui/screens/search/SearchScreen.kt` | Product search input, loading/error/empty-result display, results list, and add-to-list action. |
-| `ui/screens/budget/BudgetScreen.kt` | INR budget input (synced via `LaunchedEffect`), progress indicator, itemized list with shortened names, total spending card, and threshold alert banner. |
-| `ui/theme/` | `Color.kt`, `Type.kt`, and `Theme.kt` (`AppTest2Theme`, applied in `MainActivity`). |
-| `app/src/test/.../ShoppingRepositoryTest.kt` | JUnit unit tests covering `ShoppingRepository.mapSerpResults` ID deduplication/precedence and `parsePrice`. |
+- **Kotlin + Jetpack Compose (Material 3):** Builds the screens. Whenever your data changes, Compose redraws only the parts of the screen that need updating.
+- **Navigation Compose:** Switches between the 3 bottom tabs inside a single `MainActivity`.
+- **Hilt:** Handles dependency injection. Instead of every screen creating its own database or API client, Hilt creates them once and hands them over automatically.
+- **Room:** Stores your shopping list locally in a SQLite database (`apptest2_db`) so your items stay saved after you close the app.
+- **SharedPreferences (`BudgetStorage`):** Saves your budget amount (`₹50,000` by default) so it stays the same across tabs and app restarts.
+- **Retrofit + Gson + OkHttp:** Talks to SerpAPI (for product search) and Google Geocoding API (for converting map pins into street addresses), turning JSON responses into Kotlin objects.
+- **Coroutines + Flow:** Runs slow work (like network calls and database writes) in the background so the screen never freezes.
+- **Google Maps Compose:** Shows the interactive map when you pin a store address for an item.
+- **Timber:** Prints helpful debug logs in Logcat while you develop.
+- **JUnit + `kotlinx-coroutines-test`:** Runs fast unit tests on your computer without needing an emulator.
+
+### Quick Build Facts
+- Single module: `:app`
+- AGP `9.5.3`, Kotlin `2.2.10`, Java `11`
+- Minimum Android version: API `24` (Target/Compile API `36`)
+- Annotation processor: `kapt` (used by Hilt and Room)
+- API keys come from `local.properties` (never hardcoded in Kotlin files):
+  - `MAPS_API_KEY` → injected into `AndroidManifest.xml`
+  - `GEOCODING_API_KEY` → exposed as `BuildConfig.GEOCODING_API_KEY`
+  - `SERP_API_KEY` → exposed as `BuildConfig.SERP_API_KEY`
 
 ---
 
-## Application Data Flow
+## 3. How the App Is Organized (MVVM)
 
-### 1. Saved Shopping List (Room → UI)
+The app uses the **MVVM + Repository** pattern. Think of it like a restaurant:
+
+- **UI / View (`ui/` screens)** is the **dining table**. It shows information to the user and passes button taps back.
+- **ViewModel (`viewmodel/`)** is the **waiter**. It holds what the screen needs to display (`StateFlow`), runs background tasks, and catches errors.
+- **Repository (`ShoppingRepository`)** is the **kitchen manager**. It decides whether to talk to the local database (`Room`) or the internet (`SerpAPI`), cleans up the data, and sends back simple `ShoppingItem` objects.
+- **Data Sources (`data/local/`, `data/remote/`)** are the **fridge and suppliers** (SQLite database, `SharedPreferences`, SerpAPI, and Google Geocoding).
+- **Hilt (`di/NetworkModule.kt`)** is the **setup crew** that builds all the shared tools once when the app starts.
+
 ```mermaid
-flowchart LR
-    Room["AppDatabase / ShoppingItemDao"] -->|Flow&lt;List&lt;ShoppingItem&gt;&gt;| Repo["ShoppingRepository"]
-    Repo --> VM["ShoppingViewModel"]
-    VM -->|StateFlow| SL["ShoppingListScreen"]
-    VM -->|StateFlow + totalPrice/alerts| BS["BudgetScreen"]
-```
-- `ShoppingViewModel.init` collects `repository.getShoppingItems()` and updates `_shoppingItems`.
-- Manual additions (`ShoppingListScreen`), search additions (`SearchScreen`), removals, and address updates write to Room via `ShoppingRepository` (with `try`/`catch` error reporting) and automatically re-emit to all collectors.
-
-### 2. Product Search (SerpAPI → UI → Room)
-```mermaid
-flowchart LR
-    SS["SearchScreen"] -->|searchProducts(query)| VM["ShoppingViewModel"]
+flowchart TD
+    UI["Screens (Compose UI)"] -->|User taps / types| VM["ViewModels (ShoppingViewModel, LocationViewModel)"]
+    VM -->|StateFlow updates| UI
     VM --> Repo["ShoppingRepository"]
-    Repo -->|GET search.json| API["PriceApiService (SerpAPI)"]
-    API -->|SerpSearchResponse| Repo
-    Repo -->|mapSerpResults -> List&lt;ShoppingItem&gt;| VM
-    VM -->|searchResults StateFlow| SS
-    SS -->|onAddClick -> addItem| Repo
-    Repo -->|insert| Room["Room (shopping_items)"]
+    VM --> BS["BudgetStorage (SharedPreferences)"]
+    VM --> Geo["GeocodingApiService"]
+    Repo --> DAO["ShoppingItemDao (Room / SQLite)"]
+    Repo --> Price["PriceApiService (SerpAPI)"]
 ```
 
-### 3. Store Location Selection (Google Maps & Geocoding → Room)
+**Why split things up like this?**
+Each part has one clear job. You can test `ShoppingRepository`, `ShoppingViewModel`, and `LocationViewModel` on your computer using fake data—no emulator required.
+
+---
+
+## 4. What Happens When the App Starts
+
+Here is the exact sequence from tapping the app icon to seeing the first screen:
+
 ```mermaid
 flowchart LR
-    SL["ShoppingListScreen"] -->|selectedItemForAddress != null| LS["LocationSelectionScreen"]
-    LS -->|fetchAddress(lat,lng)| LVM["LocationViewModel"]
-    LVM -->|GeocodingApiService (Hilt)| GEO["Google Geocoding API"]
-    GEO -->|status == OK, formatted_address| LVM
-    LVM -->|address StateFlow| LS
-    LS -->|onLocationConfirmed| SL
-    SL -->|updateItemAddress| SVM["ShoppingViewModel"]
-    SVM --> Repo["ShoppingRepository"]
-    Repo -->|update| Room["Room (shopping_items)"]
+    App["AppTest2Application"] --> Hilt["Hilt starts"]
+    App --> Log["Timber debug logs"]
+    Hilt --> Act["MainActivity"]
+    Act --> Theme["AppTest2Theme"]
+    Theme --> Shell["Scaffold + BottomBar"]
+    Shell --> Graph["NavGraph"]
+    Graph --> First["ShoppingListScreen (List tab)"]
 ```
 
----
-
-## Key Dependencies (`gradle/libs.versions.toml` & `app/build.gradle.kts`)
-
-| Category | Library | Version | Status in inspected code |
-| --- | --- | --- | --- |
-| UI & Navigation | Compose BOM (`ui`, `material3`, `foundation`) | `2025.07.00` | Active |
-| UI & Navigation | `navigation-compose` | `2.9.3` | Active |
-| DI | `hilt-android` / `hilt-android-compiler` | `2.57` | Active |
-| DI | `hilt-navigation-compose` | `1.2.0` | Active |
-| Persistence | `room-runtime`, `room-ktx`, `room-compiler` | `2.7.2` | Active |
-| Networking | `retrofit`, `converter-gson` | `3.0.0` | Active |
-| Async | `kotlinx-coroutines-android` | `1.10.2` | Active |
-| Maps | `maps-compose` / `play-services-maps` | `4.1.1` / `19.2.0` | Active |
-| Logging | `timber` | `5.0.1` | Planted in `AppTest2Application` (debug) |
-| Testing | `junit` | `4.13.2` | Active (`ShoppingRepositoryTest`, `ExampleUnitTest`) |
-| Permissions | `accompanist-permissions` | `0.37.3` | Declared; unused in inspected Kotlin files |
-| Location | `play-services-location` | `21.3.0` | Declared; unused in inspected Kotlin files |
-| Background | `work-runtime-ktx` | `2.10.3` | Declared; unused in inspected Kotlin files |
-| Charts | `MPAndroidChart` (JitPack) | `v3.1.0` | Declared; unused in inspected Kotlin files |
+1. **`AppTest2Application.onCreate()`** runs first. It starts Hilt and turns on `Timber` debug logging (only in debug builds).
+2. **`MainActivity.onCreate()`** takes over and sets up the Compose UI.
+3. **`AppTest2Theme`** applies the app's dark or light colors and fonts.
+4. **`Scaffold`** places the **`BottomBar`** at the bottom and leaves safe padding for the main screen area.
+5. **`NavGraph`** opens the start screen, which is **`ShoppingListScreen`** (`"shopping_list"`).
 
 ---
 
-## Notes & Known Gaps for Future Tasks
+## 5. Main Folders & Files (In Plain English)
 
-- **Wrong `BuildConfig` import in `AppTest2Application.kt`:** Imports `androidx.viewbinding.BuildConfig` instead of `com.example.apptest2.BuildConfig`.
-- **API keys required in `local.properties`:** `MAPS_API_KEY`, `GEOCODING_API_KEY`, and `SERP_API_KEY` (all default to `""` when absent).
-- **Manifest permissions:** `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`, `INTERNET`, `ACCESS_NETWORK_STATE`.
-- **Budget persistence & sharing:** `budget` is stored only in an in-memory `MutableStateFlow` inside `ShoppingViewModel` and is not saved to Room or shared across screen-scoped ViewModel instances.
-- **Database migrations:** `AppDatabase` is at `version = 2` with `fallbackToDestructiveMigration(false)` and no `Migration` objects registered.
-- **Unused legacy code:** `di/RetrofitClient.kt` and `data/remote/dto/ProductDto.kt` are no longer referenced by the inspected files.
-- **Annotation processor:** Both Hilt and Room still use `kapt` on Kotlin `2.2.0`.
+All source code lives inside `app/src/main/java/com/example/apptest2/`.
+
+### App Entry & Setup
+- **`AppTest2Application.kt`** — Starts Hilt and Timber.
+- **`MainActivity.kt`** — The single screen container for the whole app.
+- **`di/NetworkModule.kt`** — Creates and shares `OkHttpClient`, Retrofit API clients, the Room database (plus migrations), `ShoppingItemDao`, `ShoppingRepository`, and `BudgetStorage`.
+- **`di/RetrofitClient.kt`** — Old unused Retrofit helper from before Hilt was added.
+
+### Data Layer (`data/`)
+- **`data/model/ShoppingItem.kt`** — The main item blueprint used everywhere (database, repository, ViewModel, UI). Holds name, price, store name, description, optional map coordinates/address, thumbnail URL, product URL, and Google Shopping tokens.
+- **`data/local/AppDatabase.kt`** — Defines the Room database (`apptest2_db`, currently **version 5**).
+- **`data/local/dao/ShoppingItemDao.kt`** — Contains the SQL operations to read, add, update, and delete items. `getAllItems()` returns a `Flow`, so changes show up on screen automatically.
+- **`data/local/BudgetStorage.kt`** — Saves and loads the user's INR budget using `SharedPreferences`.
+- **`data/remote/PriceApiService.kt`** — Lists the SerpAPI endpoints for Flipkart, Amazon.in, Google Shopping, Google Immersive Product, and Google Product.
+- **`data/remote/GeoCodingApiService.kt`** — Calls Google Geocoding API to turn map coordinates into a street address.
+- **`data/remote/dto/`** — Raw data classes matching the JSON sent back by the APIs (`SerpSearchResponse.kt`, `GeoCodingResponse.kt`, `LocationData.kt`, and unused `ProductDto.kt`).
+- **`data/repository/ShoppingRepository.kt`** — The busiest file in the data layer. It:
+  - Runs Flipkart, Amazon.in, and Google Shopping searches in parallel.
+  - Ranks Flipkart and Amazon first, followed by other reputed Indian retailers.
+  - Cleans up duplicate IDs and unwraps Google redirect links.
+  - Lazily finds direct store links so tapping **Visit Store** opens the actual store app or site instead of `google.co.in`.
+
+### State & Logic (`viewmodel/`)
+- **`ShoppingViewModel.kt`** — Manages the saved list, search results, loading spinners, error messages, store filter chips, budget alerts, and store link resolution.
+- **`LocationViewModel.kt`** — Manages the selected map pin and reverse-geocoding requests.
+
+### User Interface (`ui/`)
+- **`ui/navigation/`** — `Screen.kt` (names/routes/icons of the 3 tabs), `BottomBar.kt` (the bottom bar itself), and `NavGraph.kt` (maps each route to its screen).
+- **`ui/components/ShoppingItemRow.kt`** — The shared item card used on both **Search** and **List**. Also downloads/caches product thumbnails and opens store links with Android's `ACTION_VIEW` intent.
+- **`ui/screens/shoppinglist/ShoppingListScreen.kt`** — Displays your saved list, the Add/Edit dialog (with optional store and product URL fields), and switches to the map picker when you tap the pin icon.
+- **`ui/screens/shoppinglist/LocationSelectionScreen.kt`** — Interactive Google Map picker.
+- **`ui/screens/search/SearchScreen.kt`** — Search box (works with keyboard search button or search icon), store filter chips, results list, and snackbars.
+- **`ui/screens/budget/BudgetScreen.kt`** — Budget editor, color-changing progress bar with remaining/over-budget amount, item list, total card, and alert banner.
+- **`ui/theme/`** — Colors (`Color.kt`), typography (`Type.kt`), and theme setup (`Theme.kt`).
+
+### Unit Tests (`app/src/test/java/com/example/apptest2/`)
+- **`ShoppingRepositoryTest.kt`** — Tests mapping, ID deduplication, seller ranking, URL unwrapping, multi-store interleaving, and partial failure handling.
+- **`ShoppingViewModelTest.kt`** — Tests adding/editing/deleting items, budget alert thresholds, search errors, and blocking `google.co.in` redirects.
+- **`LocationViewModelTest.kt`** — Tests location updates, missing API key handling, valid/invalid geocoding responses, and network errors.
+
+---
+
+## 6. How Key Features Flow Through the App
+
+### Searching & Opening a Store Link
+1. You type a product on **`SearchScreen`** and press Search.
+2. **`ShoppingViewModel.searchProducts()`** turns on the loading spinner and asks **`ShoppingRepository`** to search.
+3. Under the **All** chip, `ShoppingRepository` calls **Flipkart**, **Amazon.in**, and **Google Shopping** at the same time:
+   - Native Flipkart and Amazon items are mixed at the top so both appear immediately.
+   - Duplicate Flipkart/Amazon entries from Google Shopping are dropped.
+   - If one store fails, the others still show up.
+4. When you tap **Open Store** (or **Visit Store** on the List tab), **`ShoppingViewModel.resolveAndOpenStore()`**:
+   - Uses the direct store URL right away if the item already has one.
+   - Otherwise checks `google_immersive_product`, then `google_product`, then HTTP redirects, and finally falls back to that retailer's own search page (`flipkart.com/search?q=...`, `amazon.in/s?k=...`, etc.).
+   - Never opens `google.co.in`.
+   - Saves any newly discovered direct link to Room if the item is on your list.
+5. **`openStoreUrl()`** fires an Android `ACTION_VIEW` intent, so installed apps like Flipkart or Amazon open directly.
+
+### Saving, Editing & Deleting Items
+1. Any change on **`ShoppingListScreen`** or **`SearchScreen`** calls `ShoppingViewModel` → `ShoppingRepository` → `ShoppingItemDao`.
+2. When re-adding an item that already exists by ID, `ShoppingRepository` keeps its saved address pin, thumbnail, and store links if the new version doesn't have them.
+3. Room automatically sends the updated list back to both **`ShoppingListScreen`** and **`BudgetScreen`**.
+
+### Tracking Your Budget
+1. **`BudgetStorage`** saves your budget in `SharedPreferences` (`budget_prefs`).
+2. **`ShoppingViewModel.totalPrice`** adds up all item prices automatically whenever the list changes.
+3. **`ShoppingViewModel.budgetAlertMessage`** updates warnings at `40%`, `60%`, `75%`, and over `100%`.
+4. **`BudgetScreen`** colors the progress bar green (`< 75%`), amber (`75%–100%`), or red (`> 100%`).
+
+### Pinning a Store Address
+1. Tapping the location pin icon on a list item sets `selectedItemForAddress` in **`ShoppingListScreen`**.
+2. **`ShoppingListScreen`** shows **`LocationSelectionScreen`** inline (it is not a separate navigation route).
+3. Tapping the map moves the pin and clears old address results.
+4. Tapping **Confirm Location** asks **`LocationViewModel.fetchAddress()`** to call Google Geocoding API.
+5. Once the address arrives, `LaunchedEffect` calls `onLocationConfirmed`, saving the coordinates and address into Room.
+
+### Database Upgrades (Room Migrations)
+`AppDatabase` is at **version 5**. All migrations live in `di/NetworkModule.kt` so existing users never lose their saved items:
+- `MIGRATION_2_3` — Added `thumbnailUrl` and `productUrl`.
+- `MIGRATION_3_4` — Added `immersivePageToken`.
+- `MIGRATION_4_5` — Added `serpProductId`.
+
+---
+
+## 7. Good-to-Know Details & Quirks
+
+- **API credits on Search:** Selecting **All** runs 3 SerpAPI calls (`flipkart`, `amazon`, `google_shopping`). Picking **Flipkart**, **Amazon**, or **More Stores** runs just 1 call.
+- **No navigation arguments:** All 3 bottom tabs take no route arguments. `LocationSelectionScreen` receives its initial coordinates directly from `ShoppingListScreen`.
+- **Error separation:** `ShoppingViewModel` keeps `searchErrorMessage` (shown right on the Search screen) separate from `errorMessage` (shown as a snackbar or dismissible banner).
+- **Leftover/unused code:** `di/RetrofitClient.kt`, `data/remote/dto/ProductDto.kt`, and Gradle dependencies `accompanist-permissions`, `play-services-location`, `work-runtime-ktx`, and `MPAndroidChart` are still in the project but unused.
+- **Outdated `README.md`:** `README.md` still talks about hardcoding API keys in source files; ignore that and put keys in `local.properties`.

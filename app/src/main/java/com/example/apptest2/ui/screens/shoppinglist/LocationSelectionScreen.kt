@@ -13,6 +13,10 @@ import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
 import com.google.maps.android.compose.*
 
+/**
+ * Inline Google Maps picker rendered by `ShoppingListScreen` when assigning a store address.
+ * Waits for [LocationViewModel.fetchAddress] to resolve before invoking [onLocationConfirmed].
+ */
 @Composable
 fun LocationSelectionScreen(
     initialLocation: LocationData,

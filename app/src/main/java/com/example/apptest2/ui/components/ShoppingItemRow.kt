@@ -1,6 +1,10 @@
 package com.example.apptest2.ui.components
 
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
 import android.graphics.BitmapFactory
+import android.net.Uri
 import android.util.LruCache
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -22,9 +26,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.example.apptest2.data.model.ShoppingItem
+import com.example.apptest2.data.repository.ShoppingRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
@@ -41,6 +46,10 @@ private object ThumbnailCache {
     }
 }
 
+/**
+ * Reusable card rendering a [ShoppingItem] on both Search (`onAddClick`) and List (`onRemoveClick`).
+ * Lazily loads product thumbnails and routes store taps through [openStoreUrl] or [onOpenStoreClick].
+ */
 @Composable
 fun ShoppingItemRow(
     item: ShoppingItem,
@@ -49,8 +58,20 @@ fun ShoppingItemRow(
     onEditClick: (() -> Unit)? = null,
     onRemoveClick: (() -> Unit)? = null,
     onAddressClick: (() -> Unit)? = null,
+    onOpenStoreClick: (() -> Unit)? = null,
+    isResolvingStore: Boolean = false,
 ) {
-    val uriHandler = LocalUriHandler.current
+    val context = LocalContext.current
+    val hasStoreLink = !item.productUrl.isNullOrBlank() ||
+        !item.immersivePageToken.isNullOrBlank() ||
+        !item.serpProductId.isNullOrBlank() ||
+        ShoppingRepository.buildKnownStoreUrl(item.source, item.name) != null
+    val triggerOpenStore = {
+        when {
+            onOpenStoreClick != null -> onOpenStoreClick()
+            !item.productUrl.isNullOrBlank() -> openStoreUrl(context, item.productUrl)
+        }
+    }
     val cardModifier = Modifier
         .fillMaxWidth()
         .padding(vertical = 4.dp)
@@ -88,14 +109,22 @@ fun ShoppingItemRow(
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (onAddClick != null) {
-                        if (!item.productUrl.isNullOrBlank()) {
-                            IconButton(onClick = {
-                                runCatching { uriHandler.openUri(normalizeUrl(item.productUrl)) }
-                            }) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.OpenInNew,
-                                    contentDescription = "Open Store Page"
-                                )
+                        if (hasStoreLink) {
+                            IconButton(
+                                onClick = triggerOpenStore,
+                                enabled = !isResolvingStore
+                            ) {
+                                if (isResolvingStore) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(18.dp),
+                                        strokeWidth = 2.dp
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                                        contentDescription = "Open Store Page"
+                                    )
+                                }
                             }
                         }
                         Spacer(modifier = Modifier.width(4.dp))
@@ -122,17 +151,24 @@ fun ShoppingItemRow(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    val directUrl = item.productUrl?.takeIf { it.isNotBlank() }
-                    if (directUrl != null) {
+                    if (hasStoreLink) {
                         TextButton(
-                            onClick = { runCatching { uriHandler.openUri(normalizeUrl(directUrl)) } },
+                            onClick = triggerOpenStore,
+                            enabled = !isResolvingStore,
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.OpenInNew,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
+                            if (isResolvingStore) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
                             Spacer(modifier = Modifier.width(6.dp))
                             Text("Visit Store")
                         }
@@ -158,6 +194,22 @@ fun ShoppingItemRow(
                 }
             }
         }
+    }
+}
+
+/**
+ * Launches [rawUrl] with `ACTION_VIEW` so Android App Links open installed shopping apps
+ * (such as Flipkart or Amazon) directly, falling back to the browser if not installed.
+ */
+fun openStoreUrl(context: Context, rawUrl: String) {
+    val normalized = normalizeUrl(rawUrl)
+    runCatching {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(normalized)).apply {
+            if (context !is Activity) {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        }
+        context.startActivity(intent)
     }
 }
 

@@ -9,6 +9,10 @@ import com.example.apptest2.ui.screens.budget.BudgetScreen
 import com.example.apptest2.ui.screens.search.SearchScreen
 import com.example.apptest2.ui.screens.shoppinglist.ShoppingListScreen
 
+/**
+ * Maps each [Screen] route to its Composable screen.
+ * [Screen.ShoppingList] is the initial screen shown on app launch.
+ */
 @Composable
 fun NavGraph(navController: NavHostController, modifier: Modifier = Modifier) {
     NavHost(

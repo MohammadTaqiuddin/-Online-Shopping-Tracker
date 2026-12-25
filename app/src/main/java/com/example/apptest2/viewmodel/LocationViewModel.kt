@@ -13,10 +13,25 @@ import kotlinx.coroutines.launch
 import timber.log.Timber
 import javax.inject.Inject
 
+/**
+ * Manages the selected map pin coordinates and reverse-geocoding requests via [GeocodingApiService].
+ * Provides an internal constructor override so JVM unit tests can supply a fake API key.
+ */
 @HiltViewModel
-class LocationViewModel @Inject constructor(
-    private val geocodingApiService: GeocodingApiService
+class LocationViewModel private constructor(
+    private val geocodingApiService: GeocodingApiService,
+    private val geocodingApiKeyProvider: () -> String
 ) : ViewModel() {
+
+    @Inject
+    constructor(
+        geocodingApiService: GeocodingApiService
+    ) : this(geocodingApiService, { BuildConfig.GEOCODING_API_KEY })
+
+    internal constructor(
+        geocodingApiService: GeocodingApiService,
+        geocodingApiKeyOverride: String
+    ) : this(geocodingApiService, { geocodingApiKeyOverride })
 
     private val _currentLocation = MutableStateFlow<LocationData?>(null)
     val currentLocation: StateFlow<LocationData?> = _currentLocation.asStateFlow()
@@ -40,7 +55,7 @@ class LocationViewModel @Inject constructor(
     }
 
     fun fetchAddress(latLng: String) {
-        val apiKey = BuildConfig.GEOCODING_API_KEY
+        val apiKey = geocodingApiKeyProvider()
         if (apiKey.isBlank()) {
             _address.value = null
             _errorMessage.value = "GEOCODING_API_KEY is not configured in local.properties."

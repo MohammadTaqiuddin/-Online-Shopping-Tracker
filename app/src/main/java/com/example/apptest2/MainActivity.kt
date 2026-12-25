@@ -11,6 +11,10 @@ import com.example.apptest2.ui.navigation.NavGraph
 import com.example.apptest2.ui.theme.AppTest2Theme
 import dagger.hilt.android.AndroidEntryPoint
 
+/**
+ * Single launcher Activity hosting the Jetpack Compose UI tree.
+ * Sets up the Material 3 theme, shared [Scaffold] with [BottomBar], and [NavGraph].
+ */
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 

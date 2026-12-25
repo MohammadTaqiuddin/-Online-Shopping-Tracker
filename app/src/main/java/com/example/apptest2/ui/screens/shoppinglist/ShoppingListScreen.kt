@@ -8,6 +8,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -15,11 +16,16 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.apptest2.data.model.ShoppingItem
 import com.example.apptest2.data.remote.dto.LocationData
 import com.example.apptest2.ui.components.ShoppingItemRow
+import com.example.apptest2.ui.components.openStoreUrl
 import com.example.apptest2.viewmodel.LocationViewModel
 import com.example.apptest2.viewmodel.ShoppingViewModel
 import java.text.NumberFormat
 import java.util.*
 
+/**
+ * Saved shopping list tab with a unified Add/Edit item dialog (including optional vendor and
+ * product URL fields), direct store links, and inline rendering of [LocationSelectionScreen].
+ */
 @Composable
 fun ShoppingListScreen(
     shoppingViewModel: ShoppingViewModel = hiltViewModel(),
@@ -55,6 +61,8 @@ fun ShoppingListScreen(
 
     val items by shoppingViewModel.shoppingItems.collectAsState()
     val errorMessage by shoppingViewModel.errorMessage.collectAsState()
+    val resolvingItemId by shoppingViewModel.resolvingStoreItemId.collectAsState()
+    val context = LocalContext.current
     val currencyFormatter = remember { NumberFormat.getCurrencyInstance(Locale.forLanguageTag("en-IN")) }
 
     var selectedItemForAddress by remember { mutableStateOf<ShoppingItem?>(null) }
@@ -296,6 +304,12 @@ fun ShoppingListScreen(
                     ShoppingItemRow(
                         item = item,
                         currencyFormatter = currencyFormatter,
+                        isResolvingStore = resolvingItemId == item.id,
+                        onOpenStoreClick = {
+                            shoppingViewModel.resolveAndOpenStore(item) { resolvedUrl ->
+                                openStoreUrl(context, resolvedUrl)
+                            }
+                        },
                         onEditClick = { openEditDialog(item) },
                         onRemoveClick = { shoppingViewModel.removeItem(item) },
                         onAddressClick = {

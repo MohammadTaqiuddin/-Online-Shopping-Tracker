@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.apptest2.data.local.BudgetStorage
 import com.example.apptest2.data.model.ShoppingItem
+import com.example.apptest2.data.repository.SearchStoreFilter
 import com.example.apptest2.data.repository.ShoppingRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
@@ -11,6 +12,10 @@ import kotlinx.coroutines.launch
 import timber.log.Timber
 import javax.inject.Inject
 
+/**
+ * Central state holder for the shopping list, multi-store search, persisted budget,
+ * and lazy store-link resolution. Exposes read-only [StateFlow] streams to Compose screens.
+ */
 @HiltViewModel
 class ShoppingViewModel @Inject constructor(
     private val repository: ShoppingRepository,
@@ -31,6 +36,12 @@ class ShoppingViewModel @Inject constructor(
 
     private val _searchErrorMessage = MutableStateFlow<String?>(null)
     val searchErrorMessage: StateFlow<String?> = _searchErrorMessage.asStateFlow()
+
+    private val _resolvingStoreItemId = MutableStateFlow<String?>(null)
+    val resolvingStoreItemId: StateFlow<String?> = _resolvingStoreItemId.asStateFlow()
+
+    private val _selectedStoreFilter = MutableStateFlow(SearchStoreFilter.ALL)
+    val selectedStoreFilter: StateFlow<SearchStoreFilter> = _selectedStoreFilter.asStateFlow()
 
     // Persisted budget state in INR shared across screens
     val budget: StateFlow<Double> = budgetStorage.budget
@@ -74,13 +85,20 @@ class ShoppingViewModel @Inject constructor(
         _searchErrorMessage.value = null
     }
 
-    fun searchProducts(query: String) {
-        Timber.tag("ShoppingViewModel").d("searchProducts called with query: $query")
+    fun updateStoreFilter(filter: SearchStoreFilter) {
+        _selectedStoreFilter.value = filter
+    }
+
+    fun searchProducts(
+        query: String,
+        storeFilter: SearchStoreFilter = _selectedStoreFilter.value
+    ) {
+        Timber.tag("ShoppingViewModel").d("searchProducts called with query: $query, filter: $storeFilter")
         viewModelScope.launch {
             _isLoading.value = true
             _searchErrorMessage.value = null
             try {
-                val results = repository.searchProducts(query)
+                val results = repository.searchProducts(query, storeFilter)
                 _searchResults.value = results
             } catch (e: Exception) {
                 _searchErrorMessage.value = e.localizedMessage ?: "Search failed"
@@ -132,6 +150,41 @@ class ShoppingViewModel @Inject constructor(
             } catch (e: Exception) {
                 _errorMessage.value = e.localizedMessage ?: "Failed to update item address"
                 Timber.tag("ShoppingViewModel").e(e, "Failed to update item address")
+            }
+        }
+    }
+
+    /**
+     * Resolves a direct non-Google store URL for [item] and invokes [onOpenUrl] on success.
+     * Refuses to pass `google.*` aggregator hosts so taps open the retailer app or site instead.
+     */
+    fun resolveAndOpenStore(item: ShoppingItem, onOpenUrl: (String) -> Unit) {
+        viewModelScope.launch {
+            _resolvingStoreItemId.value = item.id
+            try {
+                val resolvedUrl = repository.resolveDirectStoreUrl(item)
+                if (!resolvedUrl.isNullOrBlank() && !ShoppingRepository.isGoogleHost(resolvedUrl)) {
+                    _searchResults.value = _searchResults.value.map { current ->
+                        if (current.id == item.id) current.copy(productUrl = resolvedUrl) else current
+                    }
+                    onOpenUrl(resolvedUrl)
+                } else {
+                    _errorMessage.value = "Could not find a direct store link for this item."
+                }
+            } catch (e: Exception) {
+                Timber.tag("ShoppingViewModel").e(e, "Failed to resolve store link")
+                val fallback = ShoppingRepository.extractDirectUrl(item.productUrl)
+                    ?.takeIf { !ShoppingRepository.isGoogleHost(it) }
+                    ?: ShoppingRepository.buildKnownStoreUrl(item.source, item.name)
+                if (!fallback.isNullOrBlank()) {
+                    onOpenUrl(fallback)
+                } else {
+                    _errorMessage.value = e.localizedMessage ?: "Failed to open store link"
+                }
+            } finally {
+                if (_resolvingStoreItemId.value == item.id) {
+                    _resolvingStoreItemId.value = null
+                }
             }
         }
     }
